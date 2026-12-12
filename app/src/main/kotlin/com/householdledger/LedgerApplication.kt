@@ -1,7 +1,7 @@
 package com.householdledger
 
 import android.app.Application
-import com.householdledger.adapter.GoogleSheetLedger
+import com.householdledger.adapter.PaymentExporter
 import com.householdledger.adapter.PhonePaymentStore
 import com.householdledger.adapter.TossPaymentSource
 import com.householdledger.core.PaymentService
@@ -26,7 +26,8 @@ class LedgerApplication : Application() {
         PaymentService(
             sources = listOf(TossPaymentSource(watchedPackages)),
             store = PhonePaymentStore(this),
-            ledger = GoogleSheetLedger(BuildConfig.SHEET_SCRIPT_URL, BuildConfig.SHEET_ACCESS_KEY),
         )
     }
+
+    val paymentExporter by lazy { PaymentExporter(this) }
 }

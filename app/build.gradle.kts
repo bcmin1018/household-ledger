@@ -1,16 +1,7 @@
-import java.util.Properties
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
 }
-
-// 시트 주소와 접속 키는 깃에 올리지 않는 secrets.properties에서 읽습니다.
-val secrets = Properties().apply {
-    val file = rootProject.file("secrets.properties")
-    if (file.exists()) file.inputStream().use { load(it) }
-}
-fun secret(name: String) = "\"${secrets.getProperty(name, "")}\""
 
 android {
     namespace = "com.householdledger"
@@ -20,10 +11,8 @@ android {
         applicationId = "com.householdledger"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
-        buildConfigField("String", "SHEET_SCRIPT_URL", secret("sheet.scriptUrl"))
-        buildConfigField("String", "SHEET_ACCESS_KEY", secret("sheet.accessKey"))
+        versionCode = 3
+        versionName = "0.2.1"
     }
     buildTypes {
         release {

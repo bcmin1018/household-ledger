@@ -24,9 +24,3 @@ interface PaymentStore {
     fun find(id: String): Payment?
     fun findUnsubmitted(): List<Payment>
 }
-
-/** 두 사람이 함께 보는 가계부. */
-interface SharedLedger {
-    /** 전부 기록되지 않으면 예외를 던집니다. 같은 id를 다시 보내도 한 번만 기록되어야 합니다. */
-    fun append(payments: List<Payment>)
-}

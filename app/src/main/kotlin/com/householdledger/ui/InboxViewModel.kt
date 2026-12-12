@@ -1,6 +1,7 @@
 package com.householdledger.ui
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.householdledger.LedgerApplication
@@ -15,12 +16,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
+/** CSV로 내보낸 결제. shareFile은 공유 창을 아직 열지 않았을 때만 있습니다. */
+data class Export(val paymentIds: List<String>, val shareFile: Uri? = null)
+
 data class InboxState(
     val payments: List<Payment> = emptyList(),
-    val submitting: Boolean = false,
+    val exporting: Boolean = false,
+    val export: Export? = null,
     val message: String? = null,
 ) {
-    val readyCount: Int get() = payments.count { it.canSubmit }
+    val readyCount: Int get() = payments.count { it.canExport }
 }
 
 class InboxViewModel(application: Application) : AndroidViewModel(application) {
@@ -44,18 +49,44 @@ class InboxViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun submit() {
-        if (_state.value.submitting) return
-        _state.update { it.copy(submitting = true) }
+    /** 공유할 CSV를 만듭니다. 공유 창은 화면이 state.export를 보고 엽니다. */
+    fun share() = export { payments -> Export(payments.map { it.id }, shareFile = app.paymentExporter.createShareFile(payments)) }
+
+    fun newFileName(): String = app.paymentExporter.fileName()
+
+    /** 사용자가 고른 위치에 CSV를 저장합니다. */
+    fun saveTo(target: Uri) = export { payments ->
+        app.paymentExporter.save(payments, target)
+        Export(payments.map { it.id })
+    }
+
+    private fun export(write: (List<Payment>) -> Export) {
+        if (_state.value.exporting) return
+        _state.update { it.copy(exporting = true) }
         viewModelScope.launch {
-            val message = try {
-                val count = withContext(Dispatchers.IO) { service.submit() }
-                "${count}건을 가계부에 올렸습니다"
+            try {
+                val export = withContext(Dispatchers.IO) {
+                    service.listReadyToExport().takeIf { it.isNotEmpty() }?.let(write)
+                }
+                _state.update { it.copy(export = export) }
             } catch (e: IOException) {
-                e.message ?: "전송하지 못했습니다"
+                _state.update { it.copy(message = "파일을 만들지 못했습니다") }
+            } finally {
+                _state.update { it.copy(exporting = false) }
             }
+        }
+    }
+
+    fun shareOpened() = _state.update { it.copy(export = it.export?.copy(shareFile = null)) }
+
+    /** 잘 내보냈다고 사용자가 확인했을 때만 목록에서 정리합니다. */
+    fun finishExport(clear: Boolean) {
+        val export = _state.value.export ?: return
+        _state.update { it.copy(export = null) }
+        if (!clear) return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { service.markSubmitted(export.paymentIds) }
             reload()
-            _state.update { it.copy(submitting = false, message = message) }
         }
     }
 

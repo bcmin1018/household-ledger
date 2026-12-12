@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -22,10 +23,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -54,7 +57,9 @@ fun InboxScreen(
     canReadNotifications: Boolean,
     onOpenSettings: () -> Unit,
     onClassify: (Payment, Category) -> Unit,
-    onSubmit: () -> Unit,
+    onSaveFile: () -> Unit,
+    onShare: () -> Unit,
+    onFinishExport: (clear: Boolean) -> Unit,
     onMessageShown: () -> Unit,
 ) {
     val snackbar = remember { SnackbarHostState() }
@@ -71,12 +76,15 @@ fun InboxScreen(
         topBar = { TopAppBar(title = { Text("정리할 결제 ${state.payments.size}건") }) },
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
-            Button(
-                onClick = onSubmit,
-                enabled = state.readyCount > 0 && !state.submitting,
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
+            val canExport = state.readyCount > 0 && !state.exporting
+            Row(
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(if (state.submitting) "올리는 중" else "분류한 ${state.readyCount}건 제출")
+                OutlinedButton(onClick = onSaveFile, enabled = canExport) { Text("파일로 저장") }
+                Button(onClick = onShare, enabled = canExport, modifier = Modifier.weight(1f)) {
+                    Text(if (state.exporting) "파일 만드는 중" else "분류한 ${state.readyCount}건 공유")
+                }
             }
         },
     ) { padding ->
@@ -89,11 +97,22 @@ fun InboxScreen(
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(state.payments, key = { it.id }) { payment ->
-                        PaymentCard(payment) { if (!state.submitting) editing = payment }
+                        PaymentCard(payment) { editing = payment }
                     }
                 }
             }
         }
+    }
+
+    // 안드로이드는 공유가 끝났는지 알려 주지 않으므로 직접 물어봅니다.
+    state.export?.takeIf { it.shareFile == null }?.let { export ->
+        AlertDialog(
+            onDismissRequest = { onFinishExport(false) },
+            title = { Text("목록에서 정리할까요?") },
+            text = { Text("CSV로 내보낸 ${export.paymentIds.size}건입니다. 파일을 잘 보냈거나 저장했을 때만 정리해 주세요.") },
+            confirmButton = { TextButton(onClick = { onFinishExport(true) }) { Text("정리하기") } },
+            dismissButton = { TextButton(onClick = { onFinishExport(false) }) { Text("남겨 두기") } },
+        )
     }
 
     editing?.let { payment ->

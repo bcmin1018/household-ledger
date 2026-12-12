@@ -3,14 +3,12 @@ package com.householdledger.core
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PaymentServiceTest {
     private val store = FakeStore()
-    private val ledger = FakeLedger()
-    private val service = PaymentService(listOf(FakeSource), store, ledger)
+    private val service = PaymentService(listOf(FakeSource), store)
     private val food = Category("식비", "외식비")
 
     @Test
@@ -29,32 +27,31 @@ class PaymentServiceTest {
     }
 
     @Test
-    fun `분류한 결제만 제출한다`() {
+    fun `분류한 결제만 내보낸다`() {
         service.collect(notification("a"))
         service.collect(notification("b"))
         service.classify("a", food)
-
-        assertEquals(1, service.submit())
-        assertEquals(listOf("a"), ledger.received.map { it.id })
-        assertEquals(listOf("b"), service.list().map { it.id })
+        assertEquals(listOf("a"), service.listReadyToExport().map { it.id })
     }
 
     @Test
-    fun `제출한 결제는 다시 보내지 않는다`() {
+    fun `정리하기 전에는 내보내도 목록에 남는다`() {
         service.collect(notification("a"))
         service.classify("a", food)
-        service.submit()
-        assertEquals(0, service.submit())
-        assertEquals(1, ledger.received.size)
-    }
-
-    @Test
-    fun `전송에 실패하면 결제가 목록에 남는다`() {
-        service.collect(notification("a"))
-        service.classify("a", food)
-        ledger.fail = true
-        assertFailsWith<IllegalStateException> { service.submit() }
+        service.listReadyToExport()
         assertEquals(listOf("a"), service.list().map { it.id })
+    }
+
+    @Test
+    fun `정리한 결제는 사라지고 알림을 다시 읽어도 돌아오지 않는다`() {
+        service.collect(notification("a"))
+        service.collect(notification("b"))
+        service.classify("a", food)
+        service.markSubmitted(listOf("a", "b"))
+
+        assertEquals(listOf("b"), service.list().map { it.id })
+        assertTrue(service.listReadyToExport().isEmpty())
+        assertFalse(service.collect(notification("a")))
     }
 
     private fun notification(id: String) = AppNotification("test", "", id, Instant.EPOCH)
@@ -71,14 +68,5 @@ class PaymentServiceTest {
         override fun update(payment: Payment) { items[payment.id] = payment }
         override fun find(id: String) = items[id]
         override fun findUnsubmitted() = items.values.filter { !it.submitted }
-    }
-
-    private class FakeLedger : SharedLedger {
-        val received = mutableListOf<Payment>()
-        var fail = false
-        override fun append(payments: List<Payment>) {
-            check(!fail) { "전송 실패" }
-            received += payments
-        }
     }
 }
