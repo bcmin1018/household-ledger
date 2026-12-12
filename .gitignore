@@ -1,0 +1,23 @@
+# Claude 스킬 (로컬에서만 사용)
+.claude/
+
+# Android / Gradle
+.gradle/
+.kotlin/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+
+# 로컬 설정과 비밀값 (시트 주소, 접속 키, 서명 키)
+local.properties
+secrets.properties
+*.jks
+*.keystore
