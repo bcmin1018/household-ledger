@@ -7,7 +7,7 @@
     <application
         android:name=".LedgerApplication"
         android:allowBackup="false"
-        android:icon="@android:drawable/ic_menu_agenda"
+        android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:theme="@style/Theme.HouseholdLedger">
 
